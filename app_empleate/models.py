@@ -7,6 +7,12 @@ class OfertaVacante(models.Model):
     descripcion = models.TextField(blank=True)
     salario = models.DecimalField(max_digits=10, decimal_places=2)
     empresa = models.CharField(max_length=150)
+    direccion = models.CharField(
+        max_length=255,
+        blank=True,
+        default='',
+        help_text='Ej: Cra 6 # 3-50, Barrio Centro, Popayán'
+    )
     fecha_publicacion = models.DateTimeField(auto_now_add=True)
 
     class Meta:

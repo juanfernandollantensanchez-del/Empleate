@@ -1034,3 +1034,41 @@ body.empleate-inicio-page {
 .btn-modal-submit:hover {
     opacity: 0.92;
 }
+
+
+html {
+    scroll-behavior: smooth;
+}
+
+#mapa-empresas {
+    scroll-margin-top: 24px;
+}
+
+#mapa-leaflet {
+    height: 450px;
+    width: 100%;
+    z-index: 1;
+}
+
+.leaflet-routing-container {
+    background-color: var(--blanco);
+    padding: 10px;
+    border-radius: 10px;
+    max-height: 260px;
+    overflow-y: auto;
+    font-size: 0.85rem;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12);
+}
+
+.pin-usuario-mapa {
+    background-color: #0284C7;
+    color: var(--blanco);
+    border-radius: 50%;
+    width: 28px;
+    height: 28px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: 2px solid var(--blanco);
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3);
+}
