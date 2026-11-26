@@ -45,15 +45,6 @@
             </svg>
             Continuar con Facebook
         </a>
-
-        <!-- ACCESO CON TELÉFONO Y CÓDIGO SMS -->
-        <button type="button" class="btn-oauth btn-oauth-phone" onclick="abrirModalTelefono()">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#0369A1" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                <rect x="5" y="2" width="14" height="20" rx="2" ry="2"></rect>
-                <line x1="12" y1="18" x2="12.01" y2="18"></line>
-            </svg>
-            Continuar con Número de Teléfono
-        </button>
     </div>
 
     <div class="empresa-box-footer">
@@ -74,96 +65,4 @@
         {% endif %}
     </div>
 </div>
-
-<!-- MODAL EN 2 PASOS PARA TELÉFONO CON CÓDIGO SMS -->
-<div id="telefonoModal" class="oauth-modal-overlay" onclick="cerrarTelefonoSiAfuera(event)">
-    <div class="oauth-modal-box">
-        <button type="button" class="modal-close-btn" onclick="cerrarModalTelefono()">✕</button>
-
-        <div class="modal-provider-badge">
-            <span style="font-size: 26px;">📱</span>
-        </div>
-        <div class="modal-title">Verificación por Teléfono</div>
-        <div id="telSubtitulo" class="modal-desc">Ingresa tu número celular para enviarte un código SMS</div>
-
-        <form method="POST" action="{% url 'acceso_rapido' %}">
-            {% csrf_token %}
-            <input type="hidden" name="metodo" value="telefono">
-            <input type="hidden" name="rol" value="{% if request.GET.rol == 'empresa' %}empresa{% else %}candidato{% endif %}">
-
-            <!-- PASO 1: PEDIR CÓDIGO -->
-            <div id="paso1Telefono">
-                <input type="text" name="nombre_completo" id="telNombre" class="modal-input" placeholder="Tu nombre completo" required>
-                <input type="text" name="dato_contacto" id="telNumero" class="modal-input" placeholder="Número celular (Ej: 3001234567)" required>
-                <button type="button" class="btn-modal-submit" style="background: #0284C7;" onclick="enviarCodigoSMS()">
-                    Enviar Código SMS
-                </button>
-            </div>
-
-            <!-- PASO 2: INGRESAR CÓDIGO GENERADO -->
-            <div id="paso2Telefono" style="display: none;">
-                <div class="sms-demo-box" style="display: block;">
-                    📲 Código SMS enviado al <strong id="telMostrado"></strong>: <strong id="codigoGeneradoTexto"></strong>
-                </div>
-                <input type="text" id="codigoIngresado" class="modal-input sms-code-input" maxlength="6" placeholder="Escribe el código de 6 dígitos">
-                <p id="errorCodigoSMS" style="color: #DC2626; font-size: 0.85rem; display: none; margin-bottom: 10px;">
-                    El código ingresado no coincide. Intenta de nuevo.
-                </p>
-                <button type="button" class="btn-modal-submit" style="background: #16A34A;" onclick="validarCodigoYEntrar(this.form)">
-                    Verificar Código e Ingresar
-                </button>
-            </div>
-        </form>
-    </div>
-</div>
-
-<script>
-    let codigoSMSActual = "";
-
-    function abrirModalTelefono() {
-        document.getElementById('paso1Telefono').style.display = 'block';
-        document.getElementById('paso2Telefono').style.display = 'none';
-        document.getElementById('errorCodigoSMS').style.display = 'none';
-        document.getElementById('telefonoModal').style.display = 'flex';
-        document.getElementById('telNombre').focus();
-    }
-
-    function cerrarModalTelefono() {
-        document.getElementById('telefonoModal').style.display = 'none';
-    }
-
-    function cerrarTelefonoSiAfuera(e) {
-        if (e.target.id === 'telefonoModal') {
-            cerrarModalTelefono();
-        }
-    }
-
-    function enviarCodigoSMS() {
-        const nombre = document.getElementById('telNombre').value.trim();
-        const numero = document.getElementById('telNumero').value.trim();
-
-        if (!nombre || !numero) {
-            alert("Por favor escribe tu nombre y tu número de teléfono.");
-            return;
-        }
-
-        codigoSMSActual = Math.floor(100000 + Math.random() * 900000).toString();
-        document.getElementById('telMostrado').textContent = numero;
-        document.getElementById('codigoGeneradoTexto').textContent = codigoSMSActual;
-        document.getElementById('telSubtitulo').textContent = "Escribe el código de 6 dígitos que enviamos a tu celular";
-
-        document.getElementById('paso1Telefono').style.display = 'none';
-        document.getElementById('paso2Telefono').style.display = 'block';
-        document.getElementById('codigoIngresado').focus();
-    }
-
-    function validarCodigoYEntrar(formulario) {
-        const ingresado = document.getElementById('codigoIngresado').value.trim();
-        if (ingresado === codigoSMSActual) {
-            formulario.submit();
-        } else {
-            document.getElementById('errorCodigoSMS').style.display = 'block';
-        }
-    }
-</script>
 {% endblock %}

@@ -104,21 +104,25 @@ def acceso_rapido(request):
     if request.method == 'POST':
         metodo = request.POST.get('metodo', 'telefono')
         dato = request.POST.get('dato_contacto', '').strip()
+        nombre_completo = request.POST.get('nombre_completo', 'Usuario').strip()
         rol = request.POST.get('rol', 'candidato')
 
         if not dato:
             messages.error(request, 'Por favor ingresa tu correo o número de teléfono.')
             return redirect('login')
 
+        partes_nombre = nombre_completo.split(' ', 1)
+        primer_nombre = partes_nombre[0]
+        apellido = partes_nombre[1] if len(partes_nombre) > 1 else dato
+
         if metodo == 'telefono':
             usuario = Usuario.objects.filter(telefono=dato).first()
             if not usuario:
-                username_base = f"tel_{dato}"
                 usuario, _ = Usuario.objects.get_or_create(
-                    username=username_base,
+                    username=f"tel_{dato}",
                     defaults={
-                        'first_name': 'Usuario',
-                        'last_name': dato,
+                        'first_name': primer_nombre,
+                        'last_name': apellido,
                         'telefono': dato,
                         'rol': rol,
                         'estado': True,
