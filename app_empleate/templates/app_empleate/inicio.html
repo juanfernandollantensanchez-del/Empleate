@@ -1,0 +1,335 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Empleate - Vacantes</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <link rel="stylesheet" href="https://unpkg.com/leaflet-routing-machine@3.2.12/dist/leaflet-routing-machine.css" />
+    <link rel="stylesheet" href="{% static 'css/style.css' %}?v=6">
+</head>
+<body class="empleate-inicio-page">
+
+    <div class="container py-4 app-container">
+        <!-- Barra Superior de Navegación -->
+        <div class="barra-superior-vacantes">
+            <a href="/inicio/" class="btn-volver-inicio">← Volver al Panel Principal</a>
+            <div>
+                {% if user.is_authenticated %}
+                    <span class="me-2 fw-semibold saludo-usuario-vacantes">
+                        Hola, {{ user.username }} ({{ user.get_rol_display|default:user.rol }})
+                    </span>
+                    <a href="{% url 'logout' %}" class="btn-volver-inicio">Cerrar Sesión</a>
+                {% else %}
+                    <a href="{% url 'login' %}" class="btn-volver-inicio">Iniciar Sesión</a>
+                {% endif %}
+            </div>
+        </div>
+
+        <!-- Encabezado Principal -->
+        <div class="header-section vacantes-header p-4 p-md-5 mb-4 text-center">
+            <h1 class="fw-bold display-4 mb-2">Empleate</h1>
+            <p class="lead mb-0">Ofertas de empleo disponibles</p>
+        </div>
+
+        <!-- Barra de Acciones / Enlaces -->
+        <div class="d-flex flex-wrap justify-content-center gap-3 mb-5">
+            {% if user.is_authenticated and user.rol == 'empresa' or user.is_authenticated and user.rol == 'admin' %}
+                <a href="{% url 'crear_vacante' %}" class="btn btn-azul-cielo px-4 py-2 rounded-pill fw-bold">
+                    ➕ Publicar nueva vacante
+                </a>
+            {% endif %}
+
+            <a href="{% url 'buscar_vacantes' %}" class="btn btn-outline-cielo px-4 py-2 rounded-pill fw-bold">
+                🔍 Buscar y filtrar vacantes
+            </a>
+
+            <a href="#mapa-empresas" class="btn btn-outline-cielo px-4 py-2 rounded-pill fw-bold">
+                📍 Ver empresas en el mapa
+            </a>
+        </div>
+
+        <!-- Lista de Vacantes -->
+        {% if vacantes %}
+            <div class="row g-4 vacantes-grid">
+                {% for vacante in vacantes %}
+                    <div class="col-md-6 col-lg-4">
+                        <div class="card card-custom card-vacante vacante-card h-100 p-4 d-flex flex-column justify-content-between">
+                            <div>
+                                <h3 class="h4 fw-bold mb-3">{{ vacante.cargo }}</h3>
+
+                                <p class="mb-2">
+                                    <strong>Empresa:</strong> {{ vacante.empresa }}
+                                </p>
+
+                                <p class="mb-2">
+                                    <strong>Categoría:</strong> <span class="badge badge-destacado">{{ vacante.categoria }}</span>
+                                </p>
+
+                                <p class="mb-2">
+                                    <strong>Salario:</strong> <span class="fw-bold">${{ vacante.salario }}</span>
+                                </p>
+
+                                <p class="mb-2">
+                                    <strong>Descripción:</strong> {{ vacante.descripcion }}
+                                </p>
+
+                                <p class="small mb-3">
+                                    <strong>Publicada:</strong> {{ vacante.fecha_publicacion }}
+                                </p>
+                            </div>
+
+                            <div class="pt-3 mt-2 d-flex justify-content-between align-items-center flex-wrap gap-2 card-footer-actions">
+                                <button
+                                    type="button"
+                                    class="btn btn-sm btn-azul-cielo rounded-pill px-3 fw-semibold btn-trazar-ruta"
+                                    data-empresa="{{ vacante.empresa|escapejs }}"
+                                    data-cargo="{{ vacante.cargo|escapejs }}"
+                                    data-descripcion="{{ vacante.descripcion|escapejs }}"
+                                >
+                                    🧭 Cómo llegar
+                                </button>
+
+                                {% if user.is_authenticated and user.rol == 'empresa' or user.is_authenticated and user.rol == 'admin' %}
+                                    <a href="{% url 'editar_vacante' vacante.id %}" class="btn btn-sm btn-outline-cielo rounded-pill px-3 fw-semibold">
+                                        ✏️ Editar
+                                    </a>
+                                {% endif %}
+                            </div>
+                        </div>
+                    </div>
+                {% endfor %}
+            </div>
+        {% else %}
+            <div class="text-center p-5 card-custom section-block sin-vacantes-box">
+                <p class="fs-5 mb-0">No hay vacantes publicadas.</p>
+            </div>
+        {% endif %}
+
+        <!-- Sección del Mapa Interactivo y Rutas -->
+        <section id="mapa-empresas" class="mt-5 pt-3">
+            <div class="card card-custom p-4">
+                <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
+                    <div>
+                        <h2 class="h4 fw-bold mb-1">Ubicación de las empresas y rutas en Popayán</h2>
+                        <p class="mb-0 text-muted">Haz clic en un marcador o en <strong>"Cómo llegar"</strong> de cualquier vacante para ver la ruta, los minutos y las indicaciones.</p>
+                    </div>
+                    <button type="button" id="btn-mi-ubicacion" class="btn btn-sm btn-outline-cielo rounded-pill px-3 fw-bold">
+                        🎯 Actualizar mi ubicación
+                    </button>
+                </div>
+
+                <!-- Barra de resumen de ruta -->
+                <div id="info-ruta-box" class="alert alert-info d-none align-items-center justify-content-between flex-wrap gap-2 my-3">
+                    <div id="info-ruta-texto" class="fw-semibold">Calculando ruta...</div>
+                    <a id="btn-abrir-gmaps" href="#" target="_blank" rel="noopener" class="btn btn-sm btn-azul-cielo rounded-pill px-3">
+                        Abrir en Google Maps ↗
+                    </a>
+                </div>
+
+                <div id="mapa-leaflet" class="rounded-3 border mt-2"></div>
+            </div>
+        </section>
+    </div>
+
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="https://unpkg.com/leaflet-routing-machine@3.2.12/dist/leaflet-routing-machine.js"></script>
+
+    <script>
+        document.addEventListener("DOMContentLoaded", function () {
+            const popayanCentro = [2.4419, -76.6063];
+            let ubicacionUsuario = [...popayanCentro];
+            let marcadorUsuario = null;
+            let controlRuta = null;
+
+            const mapa = L.map("mapa-leaflet").setView(popayanCentro, 14);
+
+            // Capa visual estilo Google Maps + respaldo automático Esri si un entorno restringe Google
+            const capaGoogle = L.tileLayer("https://{s}.google.com/vt/lyrs=m&x={x}&y={y}&z={z}", {
+                subdomains: ["mt0", "mt1", "mt2", "mt3"],
+                attribution: "&copy; Google Maps",
+                maxZoom: 20
+            });
+
+            const capaRespaldoEsri = L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}", {
+                attribution: "Tiles &copy; Esri &mdash; OpenStreetMap contributors",
+                maxZoom: 19
+            });
+
+            let respaldoActivado = false;
+            capaGoogle.on("tileerror", function () {
+                if (!respaldoActivado) {
+                    respaldoActivado = true;
+                    mapa.removeLayer(capaGoogle);
+                    capaRespaldoEsri.addTo(mapa);
+                }
+            });
+
+            capaGoogle.addTo(mapa);
+
+            // Fuerza el ajuste de tamaño para el visor interno de VS Code
+            setTimeout(function () {
+                mapa.invalidateSize();
+            }, 350);
+            window.addEventListener("resize", function () {
+                mapa.invalidateSize();
+            });
+
+            const iconoUsuario = L.divIcon({
+                html: '<div class="pin-usuario-mapa">🧑</div>',
+                className: "",
+                iconSize: [28, 28]
+            });
+
+            function detectarUbicacionUsuario(callback) {
+                if ("geolocation" in navigator) {
+                    navigator.geolocation.getCurrentPosition(
+                        function (pos) {
+                            ubicacionUsuario = [pos.coords.latitude, pos.coords.longitude];
+                            actualizarMarcadorUsuario("Tu ubicación actual");
+                            if (callback) callback();
+                        },
+                        function () {
+                            actualizarMarcadorUsuario("Punto de partida (Parque Caldas, Popayán)");
+                            if (callback) callback();
+                        },
+                        { enableHighAccuracy: true, timeout: 6000 }
+                    );
+                } else {
+                    actualizarMarcadorUsuario("Punto de partida (Parque Caldas, Popayán)");
+                    if (callback) callback();
+                }
+            }
+
+            function actualizarMarcadorUsuario(texto) {
+                if (marcadorUsuario) mapa.removeLayer(marcadorUsuario);
+                marcadorUsuario = L.marker(ubicacionUsuario, { icon: iconoUsuario })
+                    .addTo(mapa)
+                    .bindPopup(`<strong>${texto}</strong>`);
+            }
+
+            detectarUbicacionUsuario();
+
+            document.getElementById("btn-mi-ubicacion").addEventListener("click", function () {
+                detectarUbicacionUsuario(function () {
+                    mapa.setView(ubicacionUsuario, 15);
+                    if (marcadorUsuario) marcadorUsuario.openPopup();
+                });
+            });
+
+            function obtenerLugarBusqueda(empresa, descripcion) {
+                const match = (descripcion || "").match(/direcci[oó]n\s*:\s*([^\n.;]+)/i);
+                if (match && match[1].trim()) {
+                    return match[1].trim();
+                }
+                return empresa;
+            }
+
+            async function geocodificarLugar(lugar) {
+                const consulta = lugar.toLowerCase().includes("popay")
+                    ? `${lugar}, Cauca, Colombia`
+                    : `${lugar}, Popayán, Cauca, Colombia`;
+
+                const url = `https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(consulta)}`;
+                try {
+                    const resp = await fetch(url);
+                    const datos = await resp.json();
+                    if (datos && datos.length > 0) {
+                        return [parseFloat(datos[0].lat), parseFloat(datos[0].lon)];
+                    }
+                } catch (e) {
+                    console.error("Error geocodificando:", e);
+                }
+                return null;
+            }
+
+            async function trazarRutaHacia(empresa, cargo, lugar) {
+                const seccionMapa = document.getElementById("mapa-empresas");
+                const infoBox = document.getElementById("info-ruta-box");
+                const infoTexto = document.getElementById("info-ruta-texto");
+                const btnGmaps = document.getElementById("btn-abrir-gmaps");
+
+                seccionMapa.scrollIntoView({ behavior: "smooth", block: "start" });
+                infoBox.classList.remove("d-none");
+                infoBox.classList.add("d-flex");
+                infoTexto.innerHTML = `⏳ Buscando <strong>${lugar}</strong> en Popayán...`;
+
+                let coordsDestino = await geocodificarLugar(lugar);
+                if (!coordsDestino && lugar !== empresa) {
+                    coordsDestino = await geocodificarLugar(empresa);
+                }
+
+                if (!coordsDestino) {
+                    infoTexto.innerHTML = `⚠️ No se encontró <strong>"${lugar}"</strong> en el mapa. Incluye en la descripción algo como <em>Dirección: Calle 5 # 4-70, Popayán</em>.`;
+                    return;
+                }
+
+                if (controlRuta) {
+                    mapa.removeControl(controlRuta);
+                }
+
+                controlRuta = L.Routing.control({
+                    waypoints: [
+                        L.latLng(ubicacionUsuario[0], ubicacionUsuario[1]),
+                        L.latLng(coordsDestino[0], coordsDestino[1])
+                    ],
+                    routeWhileDragging: false,
+                    addWaypoints: false,
+                    language: "es",
+                    lineOptions: {
+                        styles: [{ color: "#1A73E8", weight: 6, opacity: 0.9 }]
+                    },
+                    createMarker: function (i, wp) {
+                        if (i === 0) return null;
+                        return L.marker(wp.latLng).bindPopup(
+                            `<strong>${empresa}</strong><br>${cargo}<br><small>${lugar}</small>`
+                        ).openPopup();
+                    }
+                }).addTo(mapa);
+
+                controlRuta.on("routesfound", function (e) {
+                    const ruta = e.routes[0];
+                    const minutos = Math.max(1, Math.round(ruta.summary.totalTime / 60));
+                    const km = (ruta.summary.totalDistance / 1000).toFixed(1);
+
+                    infoTexto.innerHTML = `🚗 Ruta hacia <strong>${empresa}</strong> (${lugar}): <span class="badge bg-primary fs-6 ms-1">${minutos} min</span> (${km} km)`;
+                    btnGmaps.href = `https://www.google.com/maps/dir/?api=1&origin=${ubicacionUsuario[0]},${ubicacionUsuario[1]}&destination=${coordsDestino[0]},${coordsDestino[1]}`;
+                });
+            }
+
+            const botonesRuta = document.querySelectorAll(".btn-trazar-ruta");
+            botonesRuta.forEach(function (btn, idx) {
+                const empresa = btn.getAttribute("data-empresa");
+                const cargo = btn.getAttribute("data-cargo");
+                const descripcion = btn.getAttribute("data-descripcion");
+                const lugar = obtenerLugarBusqueda(empresa, descripcion);
+
+                btn.addEventListener("click", function () {
+                    trazarRutaHacia(empresa, cargo, lugar);
+                });
+
+                setTimeout(async function () {
+                    let coords = await geocodificarLugar(lugar);
+                    if (!coords && lugar !== empresa) {
+                        coords = await geocodificarLugar(empresa);
+                    }
+                    if (coords) {
+                        const pin = L.marker(coords).addTo(mapa);
+                        pin.bindPopup(`
+                            <strong>${empresa}</strong><br>
+                            ${cargo}<br>
+                            <small>${lugar}</small><br>
+                            <button type="button" class="btn btn-sm btn-primary mt-2 w-100"
+                                onclick="document.querySelectorAll('.btn-trazar-ruta')[${idx}].click()">
+                                🧭 Ver ruta y minutos
+                            </button>
+                        `);
+                    }
+                }, idx * 700);
+            });
+        });
+    </script>
+</body>
+</html>

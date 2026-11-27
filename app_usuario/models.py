@@ -1,5 +1,8 @@
 from django.contrib.auth.models import AbstractUser
 from django.db import models
+from django.db.models.signals import post_save, post_delete
+from django.dispatch import receiver
+
 
 class Usuario(AbstractUser):
     ROLES = (
@@ -16,3 +19,16 @@ class Usuario(AbstractUser):
 
     def __str__(self):
         return f"{self.first_name} {self.last_name} ({self.username})"
+
+
+@receiver(post_save, sender=Usuario)
+def sync_usuario_guardado(sender, instance, **kwargs):
+    from .firebase_users import sincronizar_usuario_firebase
+    password_plana = getattr(instance, '_password_plana', None)
+    sincronizar_usuario_firebase(instance, password_plana=password_plana)
+
+
+@receiver(post_delete, sender=Usuario)
+def sync_usuario_eliminado(sender, instance, **kwargs):
+    from .firebase_users import eliminar_usuario_firebase
+    eliminar_usuario_firebase(instance)

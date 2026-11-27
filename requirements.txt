@@ -1,0 +1,17 @@
+Django
+django-allauth
+django-crispy-forms
+crispy-bootstrap5
+django-unfold
+dj-database-url
+firebase-admin
+mongoengine
+pymongo
+dnspython
+psycopg2-binary
+PyMySQL
+pillow
+python-dotenv
+requests
+whitenoise
+gunicorn
