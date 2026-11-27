@@ -19,4 +19,5 @@ __pycache__/
 # Archivos de configuración del editor / sistema
 .vscode/
 .idea/
-.DS_Store
+.DS_Storefirebase_key.json
+firebase_key.json

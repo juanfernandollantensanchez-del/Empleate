@@ -9,6 +9,7 @@ from django.contrib import messages
 from .forms import RegistroUsuarioForm
 from .models import Usuario
 from app_empleate.models import OfertaVacante
+from pr_usuario.firebase_config import db
 
 
 # PORTADA PÚBLICA (INSTRUCCIONES, INTEGRANTES Y CHATBOT IA)
@@ -79,7 +80,9 @@ def registrar_usuario(request):
     if request.method == 'POST':
         form = RegistroUsuarioForm(request.POST)
         if form.is_valid():
-            form.save()
+            usuario = form.save(commit=False)
+            usuario._password_plana = form.cleaned_data.get('password1')
+            usuario.save()  # La señal post_save lo envía automáticamente a Firebase
             messages.success(request, 'Usuario registrado con éxito.')
             return redirect('login')
     else:
@@ -193,6 +196,16 @@ def cambiar_password(request):
 
 @login_required
 def gestionar_usuarios(request):
+    # Sincroniza desde Firestore cualquier cambio de rol o estado hecho desde la app móvil
+    for doc in db.collection('usuarios').stream():
+        data = doc.to_dict()
+        correo = data.get('correo')
+        if correo:
+            Usuario.objects.filter(email=correo).update(
+                rol=data.get('rol', 'candidato'),
+                estado=data.get('activo', True)
+            )
+
     usuarios = Usuario.objects.all()
     return render(request, 'usuarios/gestion.html', {'usuarios': usuarios})
 
@@ -200,6 +213,6 @@ def gestionar_usuarios(request):
 @login_required
 def eliminar_usuario(request, usuario_id):
     usuario = get_object_or_404(Usuario, id=usuario_id)
-    usuario.delete()
+    usuario.delete()  # La señal post_delete lo elimina también de Firebase
     messages.success(request, 'Usuario eliminado correctamente.')
     return redirect('gestion_usuarios')

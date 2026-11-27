@@ -1,9 +1,20 @@
-from django.shortcuts import render, redirect, get_object_or_404
-from .models import OfertaVacante
+from django.shortcuts import render, redirect
+from django.http import Http404
+from pr_usuario.firebase_config import db
+
+
+def _obtener_vacantes_firestore():
+    docs = db.collection('vacantes').stream()
+    vacantes = []
+    for doc in docs:
+        dato = doc.to_dict()
+        dato['id'] = doc.id
+        vacantes.append(dato)
+    return vacantes
 
 
 def inicio(request):
-    vacantes = OfertaVacante.objects.all()
+    vacantes = _obtener_vacantes_firestore()
 
     return render(
         request,
@@ -14,13 +25,18 @@ def inicio(request):
 
 def crear_vacante(request):
     if request.method == 'POST':
-        OfertaVacante.objects.create(
-            cargo=request.POST['cargo'],
-            categoria=request.POST['categoria'],
-            descripcion=request.POST['descripcion'],
-            salario=request.POST['salario'],
-            empresa=request.POST['empresa']
-        )
+        try:
+            salario_valor = float(request.POST['salario'])
+        except (ValueError, TypeError):
+            salario_valor = 0
+
+        db.collection('vacantes').add({
+            'cargo': request.POST['cargo'],
+            'categoria': request.POST['categoria'],
+            'descripcion': request.POST['descripcion'],
+            'salario': salario_valor,
+            'empresa': request.POST['empresa']
+        })
 
         return redirect('inicio')
 
@@ -31,18 +47,30 @@ def crear_vacante(request):
 
 
 def editar_vacante(request, id):
-    vacante = get_object_or_404(OfertaVacante, id=id)
+    doc_ref = db.collection('vacantes').document(str(id))
+    doc = doc_ref.get()
+
+    if not doc.exists:
+        raise Http404("La vacante no existe")
 
     if request.method == 'POST':
-        vacante.cargo = request.POST['cargo']
-        vacante.categoria = request.POST['categoria']
-        vacante.descripcion = request.POST['descripcion']
-        vacante.salario = request.POST['salario']
-        vacante.empresa = request.POST['empresa']
+        try:
+            salario_valor = float(request.POST['salario'])
+        except (ValueError, TypeError):
+            salario_valor = 0
 
-        vacante.save()
+        doc_ref.update({
+            'cargo': request.POST['cargo'],
+            'categoria': request.POST['categoria'],
+            'descripcion': request.POST['descripcion'],
+            'salario': salario_valor,
+            'empresa': request.POST['empresa']
+        })
 
         return redirect('inicio')
+
+    vacante = doc.to_dict()
+    vacante['id'] = doc.id
 
     return render(
         request,
@@ -52,26 +80,37 @@ def editar_vacante(request, id):
 
 
 def buscar_vacantes(request):
-    vacantes = OfertaVacante.objects.all()
+    vacantes = _obtener_vacantes_firestore()
 
     categoria = request.GET.get('categoria')
     salario_min = request.GET.get('salario_min')
     salario_max = request.GET.get('salario_max')
 
     if categoria:
-        vacantes = vacantes.filter(
-            categoria__icontains=categoria
-        )
+        vacantes = [
+            v for v in vacantes
+            if categoria.lower() in str(v.get('categoria', '')).lower()
+        ]
 
     if salario_min:
-        vacantes = vacantes.filter(
-            salario__gte=salario_min
-        )
+        try:
+            min_val = float(salario_min)
+            vacantes = [
+                v for v in vacantes
+                if float(v.get('salario', 0)) >= min_val
+            ]
+        except ValueError:
+            pass
 
     if salario_max:
-        vacantes = vacantes.filter(
-            salario__lte=salario_max
-        )
+        try:
+            max_val = float(salario_max)
+            vacantes = [
+                v for v in vacantes
+                if float(v.get('salario', 0)) <= max_val
+            ]
+        except ValueError:
+            pass
 
     return render(
         request,
